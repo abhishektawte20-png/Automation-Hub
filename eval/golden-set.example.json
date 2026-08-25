@@ -1,0 +1,45 @@
+{
+  "_readme": [
+    "Copy this file to eval/golden-set.json and replace the entries with companies YOU have verified by hand.",
+    "Aim for 100-200 companies. Coverage matters more than volume: include the awkward cases, because those are where a methodology change silently breaks things.",
+    "Cases worth having in the set:",
+    "  - a company that rebranded (old name in name_variations)",
+    "  - a company whose domain is much younger than the company (tests the start_date corroboration rule)",
+    "  - two different real companies with the same name (tests entity resolution)",
+    "  - a subsidiary of a holding company",
+    "  - a non-English site",
+    "  - a single-page site with almost no text (tests that the pipeline stays silent instead of inventing)",
+    "  - a dead or parked domain (expected values should be null)",
+    "  - a company whose site is entirely JavaScript-rendered",
+    "Set a field to null when the correct answer is 'this is not stated anywhere'. Those rows are the most valuable in the set: they are what catches a model that has started guessing again."
+  ],
+  "companies": [
+    {
+      "domain": "example.com",
+      "note": "IANA reserved example domain — a real entry would name a company you have verified",
+      "expected": {
+        "company_name": "Example Domain",
+        "primary_industry": null,
+        "c_level_name": null,
+        "start_date": null,
+        "email_pattern": null
+      }
+    },
+    {
+      "name": "Acme Widgets Ltd",
+      "website": "https://acme-widgets.example",
+      "note": "template row — shows the shape when you supply both a name and a website",
+      "expected": {
+        "company_name": "Acme Widgets",
+        "name_variations": ["Acme Widgets Limited"],
+        "start_date": "1998",
+        "hq_address": { "formatted": "12 Example Street, Manchester, M1 2AB, United Kingdom" },
+        "primary_industry": "Manufacturing & Industrial",
+        "email_pattern": "{first}.{last}@acme-widgets.example",
+        "c_level_name": "Jordan Blake",
+        "c_level_title": "Chief Executive Officer",
+        "social_handles": { "linkedin": "https://www.linkedin.com/company/acme-widgets" }
+      }
+    }
+  ]
+}

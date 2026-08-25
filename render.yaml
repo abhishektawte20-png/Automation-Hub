@@ -1,0 +1,50 @@
+# The free tier will not carry this workload: instances sleep, and background
+# workers are killed. Use a paid instance for anything beyond a demo, and attach
+# a disk so the SQLite database and page cache survive restarts.
+services:
+  - type: web
+    name: automation-hub-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: hub-data
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      - key: DB_PATH
+        value: /var/data/hub.db
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: USER_AGENT
+        sync: false
+      - key: API_TOKEN
+        sync: false
+
+  - type: worker
+    name: automation-hub-worker
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm run worker
+    disk:
+      name: hub-data-worker
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      - key: DB_PATH
+        value: /var/data/hub.db
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: USER_AGENT
+        sync: false

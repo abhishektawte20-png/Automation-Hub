@@ -1,0 +1,25 @@
+{
+  "name": "automation-hub",
+  "version": "1.0.0",
+  "description": "Company enrichment pipeline: resolve, collect, extract, verify. Every field carries provenance and a confidence score.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "hub": "bin/hub.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node bin/hub.js serve",
+    "worker": "node bin/hub.js worker",
+    "migrate": "node bin/hub.js migrate",
+    "eval": "node bin/hub.js eval",
+    "metrics": "node bin/hub.js metrics",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "express": "^4.21.2"
+  }
+}

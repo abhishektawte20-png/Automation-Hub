@@ -1,0 +1,194 @@
+{
+  "version": "v1",
+  "name": "Private company enrichment — baseline methodology",
+  "notes": "Ported from the original ScraperX prompt, with each field given a type, an automation tier, allowed extraction methods and its own review threshold. Change this file rather than editing code; every stored field records the version that produced it, so `hub backfill` can re-run only what a change actually affects.",
+  "reviewThreshold": 0.7,
+
+  "sourceTiers": {
+    "registry": { "weight": 0.95, "label": "Government / company registry" },
+    "official_structured": { "weight": 0.92, "label": "Structured data on the company's own site (JSON-LD, OpenGraph)" },
+    "dns": { "weight": 0.9, "label": "DNS / RDAP records" },
+    "official_text": { "weight": 0.82, "label": "Body text of the company's own site" },
+    "archive": { "weight": 0.7, "label": "Web archive" },
+    "third_party": { "weight": 0.55, "label": "Third-party directory or aggregator" },
+    "inference": { "weight": 0.5, "label": "Derived by rule from other fields" },
+    "llm_inference": { "weight": 0.45, "label": "LLM judgement over fetched text" }
+  },
+
+  "fields": {
+    "company_name": {
+      "type": "string",
+      "tier": "easy",
+      "methods": ["deterministic", "llm"],
+      "description": "Legal or primary trading name of the company.",
+      "prompt": "The company's own name as it presents itself. Prefer the legal entity name if the site states one.",
+      "required": true
+    },
+    "name_variations": {
+      "type": "string[]",
+      "tier": "medium",
+      "methods": ["deterministic", "llm"],
+      "description": "Other names the company is known by: legal suffixes, DBAs, former names, abbreviations.",
+      "prompt": "Other names for the SAME company found in the text: legal suffix forms, trading names, former names, common abbreviations. Do not invent variations by mechanically adding suffixes.",
+      "maxItems": 12
+    },
+    "website": {
+      "type": "url",
+      "tier": "easy",
+      "methods": ["deterministic"],
+      "description": "Canonical homepage URL. This is the entity's primary key source.",
+      "required": true
+    },
+    "start_date": {
+      "type": "date",
+      "tier": "medium",
+      "methods": ["deterministic", "llm"],
+      "description": "Date the company was founded or incorporated.",
+      "prompt": "Founding or incorporation date, only if the text states it. A copyright year is NOT a founding date.",
+      "reviewThreshold": 0.75,
+      "corroborationHint": "Domain registration date and first web-archive snapshot are upper bounds on the online presence, not proof of founding. Registry incorporation date outranks both."
+    },
+    "email_pattern": {
+      "type": "string",
+      "tier": "medium",
+      "methods": ["deterministic", "llm"],
+      "description": "Company email format, expressed with {first}, {last}, {f}, {l} placeholders.",
+      "prompt": "Email pattern inferred ONLY from real addresses visible in the text, e.g. {first}.{last}@domain.com. If you see no addresses on the company's own domain, return null.",
+      "reviewThreshold": 0.75
+    },
+    "social_handles": {
+      "type": "object",
+      "tier": "easy",
+      "methods": ["deterministic"],
+      "description": "Map of network to profile URL. Collected from outbound links and schema.org sameAs, never by crawling the networks themselves."
+    },
+    "short_description": {
+      "type": "string",
+      "tier": "easy",
+      "methods": ["llm"],
+      "description": "Concise summary of what the company does.",
+      "prompt": "At most 28 words. Must NOT begin with the company name. Describe what the company actually does, in plain language, using only the fetched text.",
+      "maxWords": 28,
+      "mustNotStartWithCompanyName": true
+    },
+    "full_description": {
+      "type": "string",
+      "tier": "easy",
+      "methods": ["llm"],
+      "description": "One-sentence expanded description.",
+      "prompt": "Exactly ONE sentence beginning with \"The company's\". Grounded only in the fetched text.",
+      "mustStartWith": "The company's"
+    },
+    "primary_industry": {
+      "type": "enum",
+      "tier": "easy",
+      "methods": ["llm"],
+      "description": "Single best-fit industry.",
+      "prompt": "Choose exactly one value from the allowed list that best describes the company's main business.",
+      "allowedValues": [
+        "Software & IT Services", "Financial Services", "Healthcare & Life Sciences",
+        "Manufacturing & Industrial", "Retail & E-commerce", "Media & Entertainment",
+        "Professional Services", "Education", "Real Estate & Construction",
+        "Transportation & Logistics", "Energy & Utilities", "Telecommunications",
+        "Hospitality & Travel", "Agriculture & Food", "Government & Nonprofit", "Other"
+      ]
+    },
+    "secondary_industries": {
+      "type": "string[]",
+      "tier": "medium",
+      "methods": ["llm"],
+      "description": "Additional industries the company operates in.",
+      "prompt": "Up to three further industries from the same allowed list, only where the text gives real evidence.",
+      "maxItems": 3,
+      "allowedValuesFrom": "primary_industry"
+    },
+    "industry_slices": {
+      "type": "string[]",
+      "tier": "medium",
+      "methods": ["llm"],
+      "description": "Narrow sub-verticals, free text, e.g. 'dental practice management software'.",
+      "prompt": "Up to five specific sub-verticals or niches, in the company's own vocabulary where possible.",
+      "maxItems": 5
+    },
+    "hq_address": {
+      "type": "address",
+      "tier": "easy",
+      "methods": ["deterministic", "llm"],
+      "description": "Headquarters postal address.",
+      "prompt": "Headquarters address as stated. If several offices are listed, pick the one labelled headquarters/main office; otherwise return null rather than guessing.",
+      "reviewThreshold": 0.72
+    },
+    "keywords": {
+      "type": "string[]",
+      "tier": "easy",
+      "methods": ["deterministic", "llm"],
+      "description": "Salient terms describing products, services and markets.",
+      "prompt": "Up to fifteen distinctive terms describing products, services, technologies or markets. No generic filler such as 'solutions' or 'innovative'.",
+      "maxItems": 15
+    },
+    "c_level_name": {
+      "type": "string",
+      "tier": "hard",
+      "methods": ["deterministic", "llm"],
+      "description": "Name of the most senior executive (CEO, founder, MD).",
+      "prompt": "Name of the most senior executive, only if the text names a person AND gives their title. Never guess from a domain or a company name.",
+      "reviewThreshold": 0.85,
+      "personalData": true
+    },
+    "c_level_title": {
+      "type": "string",
+      "tier": "hard",
+      "methods": ["deterministic", "llm"],
+      "description": "Title of that executive.",
+      "prompt": "The exact title as written for the person in c_level_name.",
+      "reviewThreshold": 0.85,
+      "personalData": true
+    },
+    "c_level_linkedin": {
+      "type": "url",
+      "tier": "hard",
+      "methods": ["deterministic"],
+      "description": "Public LinkedIn profile URL for that executive, discovered only via links the company itself publishes.",
+      "reviewThreshold": 0.9,
+      "personalData": true,
+      "collectionPolicy": "linkedin.com is never crawled. This field is filled only from a profile link the company publishes on its own site."
+    },
+    "employee_count_hint": {
+      "type": "string",
+      "tier": "hard",
+      "methods": ["llm"],
+      "description": "Headcount as stated by the company, verbatim (e.g. '50-100 employees').",
+      "prompt": "Only if the text states a headcount or size band. Never estimate.",
+      "reviewThreshold": 0.85
+    },
+    "locations": {
+      "type": "string[]",
+      "tier": "medium",
+      "methods": ["deterministic", "llm"],
+      "description": "Cities or regions where the company has offices or hires.",
+      "prompt": "Cities or regions where the company states it has an office or is hiring.",
+      "maxItems": 20
+    },
+    "tech_signals": {
+      "type": "string[]",
+      "tier": "medium",
+      "methods": ["deterministic"],
+      "description": "Technologies named in job postings or the site's own stack.",
+      "maxItems": 25
+    }
+  },
+
+  "extractionPrompt": {
+    "system": "You are an extraction tool. You are given text that was fetched from the web, and a schema. You fill the schema using ONLY that text. You have no knowledge of this company beyond the text provided. Guessing is a failure; an empty field is a correct answer when the text does not say. Every value you return must be accompanied by a verbatim quote from the supplied text that supports it, and by the id of the source document it came from. Quotes are checked against the source text automatically and any field whose quote cannot be found is discarded.",
+    "reminder": "Return ONLY a JSON object. No prose, no markdown fences."
+  },
+
+  "confidence": {
+    "agreementBonus": 0.08,
+    "maxAgreementBonus": 0.16,
+    "conflictPenalty": 0.25,
+    "officialDomainBonus": 0.05,
+    "staleSourcePenaltyPerYear": 0.02,
+    "maxStalePenalty": 0.1
+  }
+}
